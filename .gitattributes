@@ -1,0 +1,6 @@
+# El script corre dentro de Linux: siempre con fin de línea LF, aunque se clone en Windows
+*.sh text eol=lf
+*.yaml text eol=lf
+*.md text eol=lf
+# El respaldo de PostgreSQL es binario: git no debe tocarlo
+respaldo/** binary

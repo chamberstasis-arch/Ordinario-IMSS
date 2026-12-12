@@ -1,0 +1,38 @@
+# PostgreSQL 18 con la base «imss». La primera vez restaura respaldo/ (de 5 a 30 minutos); después arranca al instante.
+#   docker compose up -d --wait     arranca y espera a que la base esté lista
+#   docker compose logs -f          muestra el avance
+#   docker compose down -v          borra el contenedor y la base (respaldo/ no se toca)
+# Conexión: localhost · puerto 5433 · base imss · usuario imss · contraseña imss
+# Otro puerto o contraseña: variables IMSS_PUERTO e IMSS_CONTRASENA (la contraseña solo cuenta al crear la base)
+name: ordinario-imss
+
+services:
+  bd:
+    image: postgres:18
+    entrypoint: ["bash", "/docker/iniciar.sh"]
+    command: ["postgres"]
+    environment:
+      POSTGRES_USER: imss
+      POSTGRES_PASSWORD: ${IMSS_CONTRASENA:-imss}
+      POSTGRES_DB: postgres                # la base «imss» la crea la restauración
+      IMSS_PUERTO: ${IMSS_PUERTO:-5433}    # solo para el mensaje de conexión
+    ports:
+      # 5433 para no chocar con un PostgreSQL ya instalado en 5432; 127.0.0.1: solo desde esta computadora
+      - "127.0.0.1:${IMSS_PUERTO:-5433}:5432"
+    volumes:
+      - datos:/var/lib/postgresql
+      - ./respaldo:/respaldo:ro
+      - ./docker:/docker:ro
+    shm_size: 1gb             # las consultas en paralelo usan /dev/shm; el límite de Docker (64 MB) no alcanza
+    stop_grace_period: 2m     # tiempo para que PostgreSQL se apague limpio
+    # «healthy» cuando la base «imss» ya existe: se restaura con otro nombre y se renombra al final
+    healthcheck:
+      test: ["CMD-SHELL", "[ \"$$(psql -XAtq -U imss -d postgres -c \"SELECT 1 FROM pg_database WHERE datname = 'imss'\")\" = 1 ]"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 120m
+      start_interval: 5s
+
+volumes:
+  datos:
