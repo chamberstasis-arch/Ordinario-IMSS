@@ -1,6 +1,6 @@
 # PostgreSQL 18 con la base «imss». La primera vez restaura respaldo/ (de 5 a 30 minutos); después arranca al instante.
-#   docker compose up -d --wait     arranca y espera a que la base esté lista
-#   docker compose logs -f          muestra el avance
+#   docker compose up -d            arranca la base en segundo plano
+#   docker compose logs -f bd       muestra el avance; al final dice «✓ Base «imss» lista» (Ctrl+C para salir)
 #   docker compose down -v          borra el contenedor y la base (respaldo/ no se toca)
 # Conexión: localhost · puerto 5433 · base imss · usuario imss · contraseña imss
 # Otro puerto o contraseña: variables IMSS_PUERTO e IMSS_CONTRASENA (la contraseña solo cuenta al crear la base)
@@ -9,8 +9,11 @@ name: ordinario-imss
 services:
   bd:
     image: postgres:18
-    entrypoint: ["bash", "/docker/iniciar.sh"]
-    command: ["postgres"]
+    # docker/iniciar.sh restaura la base la primera vez y luego arranca PostgreSQL. Se le quitan los \r por si al
+    # clonar en Windows quedó con fines de línea CRLF, que bash no entiende
+    entrypoint: ["bash", "-c", "tr -d '\\r' < /docker/iniciar.sh > /tmp/iniciar.sh && exec bash /tmp/iniciar.sh \"$$@\"", "iniciar"]
+    # menos mensajes de PostgreSQL mientras restaura: los del avance empiezan con [IMSS]
+    command: ["postgres", "-c", "log_checkpoints=off", "-c", "checkpoint_warning=0"]
     environment:
       POSTGRES_USER: imss
       POSTGRES_PASSWORD: ${IMSS_CONTRASENA:-imss}
