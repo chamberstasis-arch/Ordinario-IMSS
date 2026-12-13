@@ -8,7 +8,7 @@ name: ordinario-imss
 
 services:
   bd:
-    image: postgres:18
+    image: postgres:18.7      # versión fija: la misma con la que se probó
     # docker/iniciar.sh restaura la base la primera vez y luego arranca PostgreSQL. Se le quitan los \r por si al
     # clonar en Windows quedó con fines de línea CRLF, que bash no entiende
     entrypoint: ["bash", "-c", "tr -d '\\r' < /docker/iniciar.sh > /tmp/iniciar.sh && exec bash /tmp/iniciar.sh \"$$@\"", "iniciar"]

@@ -121,8 +121,8 @@ Si nada de eso lo resuelve, manda la salida completa de `docker compose logs bd`
 | Archivo | Para qué |
 |---|---|
 | `respaldo/` | La base: `pg_dump` en formato directorio. Los datos de `nota_medica` vienen en tres partes (`4523.dat.gz.parte1` a `parte3`) porque GitHub no admite archivos de más de 100 MB. |
-| `compose.yaml` | Arranca PostgreSQL 18 (imagen oficial `postgres:18`) con `respaldo/` montado. |
-| `docker/iniciar.sh` | Al arrancar, si la base `imss` no existe: revisa `respaldo/` contra `docker/respaldo.sha256`, une las partes, restaura con `pg_restore` y comprueba las 40 tablas y las 38,184,456 filas. |
+| `compose.yaml` | Arranca PostgreSQL 18.7 (imagen oficial `postgres:18.7`) con `respaldo/` montado. |
+| `docker/iniciar.sh` | Al arrancar, si la base `imss` no existe: revisa `respaldo/` contra `docker/respaldo.sha256`, lo copia dentro de Docker uniendo las partes, restaura con `pg_restore` y comprueba las 40 tablas y las 38,184,456 filas. |
 | `docker/respaldo.sha256` | Huella sha256 de cada archivo de `respaldo/`, para detectar una descarga incompleta o dañada. |
 
 ## Sin Docker (con un PostgreSQL 17 o más ya instalado)

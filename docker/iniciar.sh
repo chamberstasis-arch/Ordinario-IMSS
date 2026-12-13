@@ -16,7 +16,7 @@ OCUPA_GB=7                    # lo que ocupa la base ya restaurada
 LIBRE_GB=9                    # mínimo libre para restaurar: la base, el registro de transacciones y nota_medica unida
 SUMAS=/docker/respaldo.sha256 # sha256 de cada archivo de respaldo/
 UNIDO=4523.dat.gz             # datos de nota_medica: GitHub no admite archivos de más de 100 MB, vienen en 3 partes
-COPIA=/tmp/respaldo           # respaldo/ con las partes ya unidas (/respaldo es de solo lectura)
+COPIA=/tmp/respaldo           # copia de respaldo/ con las partes ya unidas (/respaldo es de solo lectura)
 DIARIO=/var/lib/postgresql/restauracion.log   # salida completa de pg_restore, dentro del volumen
 REGISTRO=/tmp/servidor.log    # copia de los mensajes de PostgreSQL, para reconocer la causa si algo falla
 
@@ -125,17 +125,18 @@ revisar_respaldo() {
     return 1
 }
 
-# Paso 2: la copia de trabajo, con enlaces a respaldo/ y las partes de nota_medica unidas
+# Paso 2: la copia de trabajo, con los archivos de respaldo/ y las partes de nota_medica unidas. Se copian, no se
+# enlazan: pg_restore 18.7 rechaza un toc.dat que sea enlace simbólico («is not a regular file»)
 armar_copia() {
-    local f
+    local f copiado=1
     rm -rf "$COPIA" && mkdir "$COPIA" || return 1
     for f in /respaldo/*; do
         case "$f" in *.parte[0-9]) continue ;; esac
         if [ "$(basename "$f")" = "$UNIDO" ]; then continue; fi    # uno unido a mano: se usa el de las partes
-        ln -s "$f" "$COPIA/" || return 1
+        if ! cp "$f" "$COPIA/"; then copiado=; break; fi
     done
-    if ! cat /respaldo/"$UNIDO".parte[0-9] > "$COPIA/$UNIDO"; then
-        fallar 'no hubo espacio en disco para unir las partes de nota_medica.' \
+    if [ -z "$copiado" ] || ! cat /respaldo/"$UNIDO".parte[0-9] > "$COPIA/$UNIDO"; then
+        fallar 'no se pudo copiar respaldo/ dentro de Docker (casi siempre es falta de espacio en disco).' \
                'Qué hacer: libera espacio en el disco (en Windows, en C:).' "${DE_NUEVO[@]}"
         return 1
     fi
@@ -191,7 +192,7 @@ cargar() {
 esperar_servidor() {
     local i
     for i in $(seq 300); do
-        if pg_isready -q; then return 0; fi
+        if pg_isready -q -d postgres; then return 0; fi
         if ! kill -0 "$servidor" 2> /dev/null; then return 1; fi
         sleep 1
     done
@@ -222,7 +223,7 @@ restaurar() {
         return 1
     fi
 
-    imss 'Paso 2 de 4: uniendo las 3 partes de nota_medica…'
+    imss 'Paso 2 de 4: copiando respaldo/ dentro de Docker y uniendo las 3 partes de nota_medica…'
     armar_copia || return 1
     # sin autovacuum mientras restaura: compite por el disco y sus «canceling autovacuum task» parecen errores
     consulta 'ALTER SYSTEM SET autovacuum = off' > /dev/null
